@@ -91,3 +91,23 @@ test('RentCast valuation requires verified Turnstile before cache lookup or quot
   assert.ok(page.includes("'x-turnstile-token':token"));
   assert.ok(page.includes('Complete the security check above to request an automated valuation'));
 });
+
+
+test('public report generation is Turnstile-verified and hard-capped at 50 reports per UTC month', async () => {
+  const quota = await readFile(new URL('../src/pages/api/property-report-quota.json.ts', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../migrations/0002_public_property_report_cap.sql', import.meta.url), 'utf8');
+  const valuation = await readFile(new URL('../src/pages/api/property-valuation.json.ts', import.meta.url), 'utf8');
+  assert.ok(quota.includes('TURNSTILE_SECRET_KEY'));
+  assert.ok(quota.includes('verifyTurnstile(token, request, secret)'));
+  assert.ok(quota.includes('COUNT(*)'));
+  assert.ok(quota.includes('< 50'));
+  assert.ok(migration.includes('property_report_requests'));
+  assert.ok(migration.includes('month_key TEXT NOT NULL'));
+  assert.ok(valuation.includes('property_report_requests WHERE report_key = ? AND month_key = ?'));
+  assert.ok(page.includes('/api/property-report-quota.json'));
+  assert.ok(page.includes('reportKey})'));
+  assert.ok(page.includes('of 50 free reports remain this month'));
+  const quotaCallAt = page.indexOf("fetch('/api/property-report-quota.json'");
+  const publicLookupAt = page.indexOf("getJsonp('https://geocoding.geo.census.gov");
+  assert.ok(quotaCallAt >= 0 && publicLookupAt > quotaCallAt, 'quota must be reserved before public-data research begins');
+});
