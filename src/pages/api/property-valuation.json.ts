@@ -26,37 +26,9 @@ async function sha256(value) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-const ALLOWED_HOSTNAMES = new Set(["yourbrokerpal.com", "www.yourbrokerpal.com"]);
-
-async function verifyTurnstile(token, request, secret) {
-  const hostname = new URL(request.url).hostname.toLowerCase();
-  if (!ALLOWED_HOSTNAMES.has(hostname)) return false;
-  if (!token || token.length > 2048) return false;
-  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      secret,
-      response: token,
-      remoteip: request.headers.get("CF-Connecting-IP") || ""
-    })
-  });
-  if (!response.ok) return null;
-  const result = await response.json().catch(() => null);
-  return result?.success === true &&
-    ALLOWED_HOSTNAMES.has(String(result.hostname || "").toLowerCase());
-}
-
 export async function GET({ request, locals }) {
   try {
     const env = locals?.runtime?.env ?? {};
-    const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-    if (!turnstileSecret) return json({ error: "Property valuation security verification is not configured. No valuation request was made." }, 503);
-    const token = request.headers.get("x-turnstile-token") || "";
-    const verified = await verifyTurnstile(token, request, turnstileSecret);
-    if (verified === null) return json({ error: "Security verification is temporarily unavailable. No valuation request was made." }, 503);
-    if (!verified) return json({ error: "Complete the security check and retry. No valuation request was made." }, 403);
-
     const db = env.PROPERTY_USAGE_DB;
     const apiKey = env.RENTCAST_API_KEY;
 
@@ -80,6 +52,16 @@ export async function GET({ request, locals }) {
       }, 422);
     }
 
+    const reportKey = (incoming.searchParams.get("reportKey") || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportKey)) {
+      return json({ error: "Generate a verified property report before requesting a valuation." }, 403);
+    }
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const reportSlot = await db.prepare(
+      "SELECT report_key FROM property_report_requests WHERE report_key = ? AND month_key = ?"
+    ).bind(reportKey, monthKey).first();
+    if (!reportSlot) return json({ error: "This valuation request is not attached to an active, verified property report." }, 403);
+
     const params = new URLSearchParams({ address, propertyType, compCount: "5" });
     if (bedrooms !== null && /^\d{1,2}(\.\d)?$/.test(bedrooms)) params.set("bedrooms", bedrooms);
     if (bathrooms !== null && /^\d{1,2}(\.\d)?$/.test(bathrooms)) params.set("bathrooms", bathrooms);
@@ -96,7 +78,6 @@ export async function GET({ request, locals }) {
 
     // Reserve a request atomically. The conditional UPSERT cannot raise the monthly
     // counter above 50, even when multiple visitors submit at the same time.
-    const monthKey = new Date().toISOString().slice(0, 7);
     const reservation = await db.prepare(
       "INSERT INTO rentcast_monthly_usage (month_key, request_count, updated_at) VALUES (?, 1, CURRENT_TIMESTAMP) ON CONFLICT(month_key) DO UPDATE SET request_count = request_count + 1, updated_at = CURRENT_TIMESTAMP WHERE request_count < 50 RETURNING request_count"
     ).bind(monthKey).first();
