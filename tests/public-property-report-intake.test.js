@@ -74,3 +74,20 @@ test('website inquiry permission wording matches the LOS contact-consent records
   assert.match(contact, /leadType:'financing'/);
   assert.match(form, /leadType:'property_report_request'/);
 });
+
+
+test('RentCast valuation requires verified Turnstile before cache lookup or quota reservation', async () => {
+  const valuation = await readFile(new URL('../src/pages/api/property-valuation.json.ts', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../src/pages/tools/property-report.astro', import.meta.url), 'utf8');
+  assert.ok(valuation.includes('TURNSTILE_SECRET_KEY'));
+  assert.ok(valuation.includes('x-turnstile-token'));
+  assert.ok(valuation.includes('verifyTurnstile(token, request, turnstileSecret)'));
+  const verifyAt = valuation.indexOf('const verified = await verifyTurnstile');
+  const cacheAt = valuation.indexOf('SELECT response_json FROM rentcast_valuation_cache');
+  const reserveAt = valuation.indexOf('INSERT INTO rentcast_monthly_usage');
+  assert.ok(verifyAt >= 0 && cacheAt > verifyAt && reserveAt > verifyAt, 'security verification must happen before cache lookup and quota reservation');
+  assert.ok(page.includes('id="valuation-turnstile"'));
+  assert.ok(page.includes('renderValuationTurnstile()'));
+  assert.ok(page.includes("'x-turnstile-token':token"));
+  assert.ok(page.includes('Complete the security check above to request an automated valuation'));
+});
