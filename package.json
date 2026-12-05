@@ -20,7 +20,7 @@
 		"typescript": "5.9.3"
 	},
 	"devDependencies": {
-		"wrangler": "4.165.0"
+		"wrangler": "4.171.0"
 	},
 	"engines": {
 		"node": ">=22"
@@ -36,5 +36,8 @@
 		"dev": "astro dev",
 		"preview": "astro build && wrangler dev"
 	},
-	"type": "module"
+	"type": "module",
+	"overrides": {
+		"@cloudflare/vite-plugin": "1.72.1"
+	}
 }
