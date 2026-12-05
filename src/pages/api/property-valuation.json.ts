@@ -52,6 +52,16 @@ export async function GET({ request, locals }) {
       }, 422);
     }
 
+    const reportKey = (incoming.searchParams.get("reportKey") || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportKey)) {
+      return json({ error: "Generate a verified property report before requesting a valuation." }, 403);
+    }
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const reportSlot = await db.prepare(
+      "SELECT report_key FROM property_report_requests WHERE report_key = ? AND month_key = ?"
+    ).bind(reportKey, monthKey).first();
+    if (!reportSlot) return json({ error: "This valuation request is not attached to an active, verified property report." }, 403);
+
     const params = new URLSearchParams({ address, propertyType, compCount: "5" });
     if (bedrooms !== null && /^\d{1,2}(\.\d)?$/.test(bedrooms)) params.set("bedrooms", bedrooms);
     if (bathrooms !== null && /^\d{1,2}(\.\d)?$/.test(bathrooms)) params.set("bathrooms", bathrooms);
@@ -68,7 +78,6 @@ export async function GET({ request, locals }) {
 
     // Reserve a request atomically. The conditional UPSERT cannot raise the monthly
     // counter above 50, even when multiple visitors submit at the same time.
-    const monthKey = new Date().toISOString().slice(0, 7);
     const reservation = await db.prepare(
       "INSERT INTO rentcast_monthly_usage (month_key, request_count, updated_at) VALUES (?, 1, CURRENT_TIMESTAMP) ON CONFLICT(month_key) DO UPDATE SET request_count = request_count + 1, updated_at = CURRENT_TIMESTAMP WHERE request_count < 50 RETURNING request_count"
     ).bind(monthKey).first();
@@ -127,7 +136,7 @@ export async function GET({ request, locals }) {
   } catch (error) {
     return json({
       error: "The property valuation service encountered an unexpected error.",
-      detail: error instanceof Error ? error.message : "Unknown error"
+      detail: "Please retry later. No valuation was returned."
     }, 500);
   }
 }
