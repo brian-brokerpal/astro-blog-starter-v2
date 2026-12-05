@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const studio = await readFile(new URL('../src/pages/realtor-studio.astro', import.meta.url), 'utf8');
 const profile = await readFile(new URL('../src/pages/realtor/[slug].astro', import.meta.url), 'utf8');
+const investor = await readFile(new URL('../src/pages/investor-zone.astro', import.meta.url), 'utf8');
 
 test('Realtor Studio submits through the shared public lead intake with agent attribution', () => {
   assert.match(studio, /id="agentLead"/);
@@ -55,4 +56,24 @@ test('profile marketing consent is not preselected', () => {
   const consent = profile.match(/<input[^>]*name="emailMarketingConsent"[^>]*>/)?.[0];
   assert.ok(consent, 'profile marketing consent checkbox must be present');
   assert.doesNotMatch(consent, /\bchecked\b/i);
+});
+
+test('Investor Zone routes financing and Realtor-introduction requests into the shared Lead Center intake', () => {
+  assert.match(investor, /id="investorLead"/);
+  assert.match(investor, /fetch\('\/api\/public-leads'/);
+  assert.match(investor, /leadType:referral\?'realtor_referral':'financing'/);
+  assert.match(investor, /referralRequested:referral/);
+  assert.match(investor, /referralConsent:consent\.checked/);
+  assert.match(investor, /hasRealtor:hasRealtor\.value/);
+  assert.match(investor, /websitePath:'\/investor-zone'/);
+  assert.match(investor, /emailMarketingConsent:d\.get\('emailMarketingConsent'\)==='on'/);
+});
+
+test('Investor Zone keeps Realtor-introduction consent separate from optional email marketing consent', () => {
+  assert.match(investor, /authorize Broker Pal to contact me about a Realtor introduction/);
+  assert.match(investor, /I’d also like occasional email updates/);
+  const consent = investor.match(/<input[^>]*name="emailMarketingConsent"[^>]*>/)?.[0];
+  assert.ok(consent, 'optional marketing consent checkbox must be present');
+  assert.doesNotMatch(consent, /\bchecked\b/i);
+  assert.match(investor, /if\(!turnstileToken\)/);
 });
