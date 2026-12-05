@@ -8,7 +8,7 @@ const profile = await readFile(new URL('../src/pages/realtor/[slug].astro', impo
 test('Realtor Studio submits through the shared public lead intake with agent attribution', () => {
   assert.match(studio, /id="agentLead"/);
   assert.match(studio, /data-page="\/realtor-studio"/);
-  assert.match(studio, /data-lead-type="financing"/);
+  assert.match(studio, /leadType:'financing'/);
   assert.match(studio, /fetch\('\/api\/public-leads'/);
   for (const field of ['agentName', 'agentEmail', 'agentPage']) {
     assert.match(studio, new RegExp(field));
@@ -42,10 +42,10 @@ test('public Realtor profiles validate slugs and resolve only through the config
 });
 
 test('profile inquiries retain public agent attribution and require a contact method plus Turnstile', () => {
-  assert.match(profile, /agentName:profile\?\.display_name/);
-  assert.match(profile, /agentEmail:profile\?\.public_email/);
-  assert.match(profile, /agentPage:profile \? '\/realtor\/'\+profile\.slug/);
-  assert.match(profile, /websitePath:agentPage/);
+  assert.match(profile, /data-agent-name=\{profile\?\.display_name \|\| ''\}/);
+  assert.match(profile, /data-agent-email=\{profile\?\.public_email \|\| ''\}/);
+  assert.match(profile, /data-agent-page=\{profile \? '\/realtor\/'\+profile\.slug : ''\}/);
+  assert.match(profile, /websitePath:agentPage,agentName,agentEmail,agentPage/);
   assert.match(profile, /if\(!d\.get\('email'\)&&!d\.get\('phone'\)\)/);
   assert.match(profile, /if\(!turnstileToken\)/);
   assert.match(profile, /emailMarketingConsent:d\.get\('emailMarketingConsent'\)==='on'/);
