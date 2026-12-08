@@ -27,7 +27,7 @@ test("Realtor profile keeps profile-derived agent identity and public inquiry ro
   assert.match(profile, /agentName,agentEmail,agentPage/);
   assert.match(profile, /profile\.display_name/);
   assert.match(profile, /profile\.public_email/);
-  assert.match(profile, /agentPage=profile \? '\/realtor\/'\+profile\.slug/);
+  assert.match(profile, /agentPage:profile \? '\/realtor\/'\+profile\.slug/);
 });
 
 test("all three inquiry forms use distinct pending submission-key storage names", () => {
