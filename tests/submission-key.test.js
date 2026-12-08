@@ -94,3 +94,21 @@ test("fails open without generating a non-cryptographic key if crypto is unavail
   const manager = createSubmissionKeyManager(makeStorage(), {});
   assert.equal(manager.getOrCreate("profile"), null);
 });
+
+test("creates a fresh key after success even when storage removal fails", () => {
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, value); },
+    removeItem() { throw new Error("remove blocked"); }
+  };
+  const manager = createSubmissionKeyManager(storage, makeCrypto(
+    "123e4567-e89b-42d3-a456-426614174000",
+    "123e4567-e89b-42d3-a456-426614174001"
+  ));
+  const first = manager.getOrCreate("investor");
+  manager.complete("investor");
+  const second = manager.getOrCreate("investor");
+  assert.notEqual(second, first);
+  assert.equal(values.get("investor"), second);
+});
