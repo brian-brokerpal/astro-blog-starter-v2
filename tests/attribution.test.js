@@ -49,6 +49,19 @@ test("ignores same-domain referrers", () => {
   assert.equal(value.firstTouchMedium, "direct");
 });
 
+test("treats www and apex Broker Pal hosts as the same first-party site", () => {
+  const fromWww = buildAttribution({
+    referrer: "https://www.yourbrokerpal.com/investor-zone",
+    hostname: "yourbrokerpal.com"
+  });
+  const fromApex = buildAttribution({
+    referrer: "https://yourbrokerpal.com/contact",
+    hostname: "www.yourbrokerpal.com"
+  });
+  assert.equal(fromWww.firstTouchSource, "direct");
+  assert.equal(fromApex.firstTouchSource, "direct");
+});
+
 test("stores only an external referrer host, not its private query string", () => {
   const value = buildAttribution({
     referrer: "https://partner.example/listing?borrower=private",
