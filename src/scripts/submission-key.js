@@ -26,18 +26,22 @@ function newUuidV4(cryptoApi = globalThis.crypto) {
 
 export function createSubmissionKeyManager(storage, cryptoApi = globalThis.crypto) {
   const pending = new Map();
+  const forceNew = new Set();
 
   return {
     getOrCreate(storageKey) {
       if (pending.has(storageKey)) return pending.get(storageKey);
 
-      try {
-        const stored = storage?.getItem(storageKey);
-        if (typeof stored === "string" && UUID_V4.test(stored)) {
-          pending.set(storageKey, stored);
-          return stored;
-        }
-      } catch {}
+      const mustReplaceStored = forceNew.delete(storageKey);
+      if (!mustReplaceStored) {
+        try {
+          const stored = storage?.getItem(storageKey);
+          if (typeof stored === "string" && UUID_V4.test(stored)) {
+            pending.set(storageKey, stored);
+            return stored;
+          }
+        } catch {}
+      }
 
       const value = newUuidV4(cryptoApi);
       if (!value) return null;
@@ -48,6 +52,8 @@ export function createSubmissionKeyManager(storage, cryptoApi = globalThis.crypt
 
     complete(storageKey) {
       pending.delete(storageKey);
+      // If removeItem is blocked, bypass the stale persisted value on the next inquiry.
+      forceNew.add(storageKey);
       try { storage?.removeItem(storageKey); } catch {}
     }
   };
