@@ -19,7 +19,9 @@ function cleanSource(value) {
 function externalReferrerHost(referrer, hostname) {
   try {
     const host = new URL(referrer).hostname.toLowerCase();
-    return host && host !== String(hostname || "").toLowerCase() ? clean(host, 120) : "";
+    const currentHost = String(hostname || "").toLowerCase();
+    const firstPartyHost = value => value.startsWith("www.") ? value.slice(4) : value;
+    return host && firstPartyHost(host) !== firstPartyHost(currentHost) ? clean(host, 120) : "";
   } catch {
     return "";
   }
