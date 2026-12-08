@@ -8,13 +8,14 @@ const env = { LOS_PUBLIC_LEADS_URL: endpoint };
 const validPayload = { firstName: "Ada", lastName: "Lovelace" };
 
 function makeRequest(body = JSON.stringify(validPayload), extraHeaders = {}) {
+  const headers = new Headers({
+    Origin: origin,
+    "Content-Type": "application/json; charset=utf-8"
+  });
+  for (const [name, value] of Object.entries(extraHeaders)) headers.set(name, value);
   return new Request("https://yourbrokerpal.com/api/public-leads", {
     method: "POST",
-    headers: {
-      Origin: origin,
-      "Content-Type": "application/json; charset=utf-8",
-      ...extraHeaders
-    },
+    headers,
     body
   });
 }
@@ -90,7 +91,8 @@ test("rejects streamed bodies larger than 12 KB without a content-length header"
 });
 
 test("accepts a valid JSON object at the 12 KB boundary", async () => {
-  const body = JSON.stringify({ value: "x".repeat(11992) });
+  const emptyBody = JSON.stringify({ value: "" });
+  const body = JSON.stringify({ value: "x".repeat(12000 - new TextEncoder().encode(emptyBody).byteLength) });
   assert.equal(new TextEncoder().encode(body).byteLength, 12000);
   const response = await handlePublicLeadRequest(makeRequest(body), env, okFetch());
   assert.equal(response.status, 200);
